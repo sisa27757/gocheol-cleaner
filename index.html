@@ -4,36 +4,39 @@
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>철거 시뮬레이션</title>
-<script>
-/* ONE store H5 Game SDK v1.2.0 */
-(function(){
-  var resolveReady;
-  var bridge={sdk:null,initialized:false,gameReady:new Promise(function(r){resolveReady=r}),markGameReady:function(){resolveReady()}};
-  window.__onestoreBridge=bridge;
-  setTimeout(function(){resolveReady()},30000);
-  import("https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js")
-  .then(function(mod){
-    var sdk=mod.createSDK(); bridge.sdk=sdk;
-    sdk.on("pause",function(){});
-    sdk.on("resume",function(){});
-    sdk.on("exit",function(){});
-    if(sdk.onBackPressed)sdk.onBackPressed(function(){return false});
-    return sdk.initializeAsync().then(function(info){
-      if(info&&info.err)return;
-      bridge.initialized=true;
-      sdk.setLoadingProgress(50);
-      return bridge.gameReady.then(function(){
-        sdk.setLoadingProgress(100);
-        return sdk.startGameAsync().catch(function(){});
-      });
-    });
-  }).catch(function(){});
-})();
-</script>
-
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
-  </head>
+  <style>body{background:#201409}#unity-canvas{background:#201409}</style>
+<script>
+window.__showErr=function(m){var e=document.getElementById('err-box');if(!e){e=document.createElement('div');e.id='err-box';e.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:#7a1a1a;color:#fff;font-family:sans-serif;font-size:14px;padding:10px;border-radius:8px;white-space:pre-wrap';document.body.appendChild(e);}e.textContent='오류: '+m;};
+window.addEventListener('error',function(ev){window.__showErr(ev.message||'unknown');});
+window.addEventListener('unhandledrejection',function(ev){window.__showErr(String(ev.reason));});
+/* ONE store H5 Game SDK v1.2.0 - game runs even if this fails */
+(function(){
+  var resolveReady;
+  var bridge={sdk:null,initialized:false,lastProgress:0,gameReady:new Promise(function(r){resolveReady=r}),markGameReady:function(){resolveReady()},reportProgress:function(p){bridge.lastProgress=p;if(bridge.sdk&&bridge.initialized){try{bridge.sdk.setLoadingProgress(Math.min(99,Math.round(p*100)));}catch(e){}}}};
+  window.__onestoreBridge=bridge;
+  setTimeout(function(){resolveReady()},8000);
+  try{
+    import('https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js')
+    .then(function(mod){
+      var sdk=mod.createSDK(); bridge.sdk=sdk;
+      sdk.on('pause',function(){}); sdk.on('resume',function(){}); sdk.on('exit',function(){});
+      if(sdk.onBackPressed)sdk.onBackPressed(function(){return false});
+      return sdk.initializeAsync().then(function(info){
+        if(info&&info.err)return;
+        bridge.initialized=true;
+        try{sdk.setLoadingProgress(Math.max(10,Math.round(bridge.lastProgress*100)));}catch(e){}
+        return bridge.gameReady.then(function(){
+          try{sdk.setLoadingProgress(100);}catch(e){}
+          return sdk.startGameAsync().catch(function(){});
+        });
+      });
+    }).catch(function(){});
+  }catch(e){}
+})();
+</script>
+</head>
   <body>
     <div id="unity-container" class="unity-desktop">
       <canvas id="unity-canvas" width=960 height=600 tabindex="-1"></canvas>
@@ -44,8 +47,8 @@
         </div>
       </div>
       <div id="unity-warning"> </div>
-      <div id="loading-text" style="position:absolute;top:58%;width:100%;text-align:center;color:#fff;font-family:sans-serif;font-size:18px;">로딩 중... 0%</div>
-      <div id="rotate-notice" style="display:none;position:fixed;inset:0;background:#1a120b;color:#fff;z-index:99;text-align:center;padding-top:40vh;font-family:sans-serif;font-size:22px;">폰을 가로로 돌려주세요</div>
+      <div id="loading-text" style="position:absolute;top:58%;width:100%;text-align:center;color:#fff;font-family:sans-serif;font-size:20px;z-index:10;">철거 시뮬레이션 로딩 중... 0%</div>
+      <div id="rotate-notice" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99;background:rgba(26,18,11,.85);color:#fff;text-align:center;padding:10px;font-family:sans-serif;font-size:16px;pointer-events:none;">폰을 가로로 돌리면 더 잘 보여요</div>
       <div id="unity-footer">
         <div id="unity-logo-title-footer"></div>
         <div id="unity-fullscreen-button"></div>
@@ -128,7 +131,7 @@
 
         // To lower canvas resolution on mobile devices to gain some
         // performance, uncomment the following line:
-        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+        config.devicePixelRatio = 1;
 
 
       } else {
@@ -143,7 +146,7 @@
       script.src = loaderUrl;
       script.onload = () => {
         createUnityInstance(canvas, config, (progress) => {
-          document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%"; var lt=document.querySelector('#loading-text'); if(lt) lt.textContent='로딩 중... '+Math.round(100*progress)+'%';
+          document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%"; var lt=document.querySelector('#loading-text'); if(lt) lt.textContent='철거 시뮬레이션 로딩 중... '+Math.round(100*progress)+'%'; if(window.__onestoreBridge)window.__onestoreBridge.reportProgress(progress);
               }).then((unityInstance) => {
                 document.querySelector("#unity-loading-bar").style.display = "none"; if(window.__onestoreBridge)window.__onestoreBridge.markGameReady(); var lt2=document.querySelector('#loading-text'); if(lt2) lt2.style.display='none';
                 document.querySelector("#unity-fullscreen-button").onclick = () => {
@@ -151,7 +154,7 @@
                 };
 
               }).catch((message) => {
-                alert(message);
+                window.__showErr(message); var lt3=document.querySelector('#loading-text'); if(lt3) lt3.textContent='실행에 실패했어요. 아래 오류를 확인해주세요.';
               });
             };
 
