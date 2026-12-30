@@ -11,6 +11,12 @@ public static class Tools
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
 
+    /*
+      함수: Setup()
+      하는 일: 모델 텍스처 추출과 임포트 설정, 플레이어 설정, 고정 키스토어, Bootstrap만 있는 씬 생성을 한 번에 맞춘다
+      입력: 없음 출력: 없음(씬과 설정 저장)
+      주의: 키스토어 파일이 없으면 예외로 멈추며, 비밀번호는 파일에서만 읽고 코드에 적지 않는다
+    */
     public static void Setup()
     {
         // extract embedded FBX textures so materials keep their maps
@@ -92,6 +98,12 @@ public static class Tools
         Debug.Log("SETUP DONE");
     }
 
+    /*
+      함수: BuildApk()
+      하는 일: Setup을 먼저 돌린 뒤 Android APK를 빌드하고 결과를 로그로 남긴다
+      입력: 없음 출력: 없음(APK 파일 생성)
+      주의: 빌드 실패 시 에디터를 종료 코드 2로 끝낸다
+    */
     public static void BuildApk()
     {
         Setup();
@@ -115,11 +127,23 @@ public static class Tools
     static Vector3 speedStartPos;
     static float speedStartTime;
 
+    /*
+      함수: Tools()
+      하는 일: 정적 생성자. 에디터 업데이트에 ShootUpdate를 연결해 검증 스케줄이 돌게 한다
+      입력: 없음 출력: 없음
+      주의: 클래스가 처음 쓰일 때 한 번만 실행된다
+    */
     static Tools()
     {
         EditorApplication.update += ShootUpdate;
     }
 
+    /*
+      함수: Shoot()
+      하는 일: 검증 캡처를 시작한다. 빌드 타깃을 Standalone으로 바꾸고 Setup 뒤 플레이 모드를 켠다
+      입력: 없음 출력: 없음
+      주의: Android 타깃에서는 소프트웨어 GL 충돌 우려가 있어 타깃 전환이 먼저다
+    */
     public static void Shoot()
     {
         // play-mode capture must run on Standalone target: after an Android
@@ -136,6 +160,12 @@ public static class Tools
         EditorApplication.isPlaying = true;
     }
 
+    /*
+      함수: Capture(string name)
+      하는 일: 현재 화면을 HUD 포함 PNG로 저장하고 경로를 로그로 남긴다
+      입력: 파일 이름 name 출력: 없음(파일 저장)
+      주의: Bootstrap 인스턴스가 없으면 저장 없이 로그만 남는다
+    */
     static void Capture(string name)
     {
         string path = Path.Combine(outDir, name);
@@ -146,7 +176,19 @@ public static class Tools
     // v9 verification: punches go through the REAL touch path
     // (Bootstrap.QueueTouch -> HandleInput), not ForcePunch/TryPunch calls.
     static int lastPlayerFrame = -1;
+    /*
+      함수: PunchPos()
+      하는 일: 펀치 스틱 중심의 화면 좌표를 계산한다
+      입력: 없음 출력: Vector2 좌표
+      주의: 화면 너비·높이 비율 기준이라 해상도가 바뀌어도 같은 위치를 가리킨다
+    */
     static Vector2 PunchPos() { return new Vector2(Screen.width * 0.91f, Screen.height * 0.17f); }
+    /*
+      함수: MovePos()
+      하는 일: 이동 스틱 중심의 화면 좌표를 계산한다
+      입력: 없음 출력: Vector2 좌표
+      주의: 화면 너비·높이 비율 기준이라 해상도가 바뀌어도 같은 위치를 가리킨다
+    */
     static Vector2 MovePos() { return new Vector2(Screen.width * 0.09f, Screen.height * 0.17f); }
 
     // v12 verification: device bug was HIT 65 / destroyed 0 / no HP bar /
@@ -157,18 +199,42 @@ public static class Tools
     // D press/upgrade regression.
     static int p0, h0, d0;
     static string hpSeq = ""; static int lastHp = -99;
+    /*
+      함수: Snap(Bootstrap b)
+      하는 일: 단계 시작 시점의 펀치·명중·파괴 카운터를 저장한다
+      입력: Bootstrap b 출력: 없음
+      주의: Report의 증가분 계산 기준이 된다
+    */
     static void Snap(Bootstrap b) { p0 = b.punchCount; h0 = b.hitCount; d0 = b.destroyed; }
+    /*
+      함수: Report(string name, Bootstrap b)
+      하는 일: 단계 동안 늘어난 펀치·명중·파괴 수와 남은 물건, 배지, 마지막 이벤트를 로그로 남긴다
+      입력: 단계 이름 name, Bootstrap b 출력: 없음(로그 출력)
+      주의: Snap을 먼저 부르지 않으면 증가분이 어긋난다
+    */
     static void Report(string name, Bootstrap b)
     {
         Debug.Log("V12T " + name + " punch=+" + (b.punchCount - p0) + " hit=+" + (b.hitCount - h0) +
                   " destroyed=+" + (b.destroyed - d0) + " junkLeft=" + b.JunkCount() +
                   " badge=[" + b.BadgeText() + "] last=" + b.lastEvent);
     }
+    /*
+      함수: TrackHp(Bootstrap b, string kind)
+      하는 일: 가장 가까운 지정 종류 물건의 HP가 바뀔 때만 HP 변화 기록에 이어 붙인다
+      입력: Bootstrap b, 종류 kind 출력: 없음
+      주의: 같은 HP가 반복되면 기록에 중복으로 쌓이지 않는다
+    */
     static void TrackHp(Bootstrap b, string kind)
     {
         int hp = b.NearestKindHp(kind);
         if (hp != lastHp) { hpSeq += "->" + hp; lastHp = hp; }
     }
+    /*
+      함수: ShootUpdate()
+      하는 일: 프레임 스케줄에 따라 실제 터치 경로로 냉장고·통·이동 중 펀치와 프레스·강화를 검증하고 캡처와 로그를 남긴다
+      입력: 없음(에디터 업데이트가 호출) 출력: 없음
+      주의: 세션 플래그가 꺼져 있거나 플레이 중이 아니면 바로 돌아가고, 예외 시 종료 코드 3으로 끝낸다
+    */
     static void ShootUpdate()
     {
         if (!SessionState.GetBool("gocheolShoot", false)) return;

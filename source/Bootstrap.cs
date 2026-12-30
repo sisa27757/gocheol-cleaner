@@ -85,6 +85,12 @@ public class Bootstrap : MonoBehaviour
     public int playerFrame = 0; // verification sync (editor update != player frame)
     struct QueuedTouch { public int id; public Vector2 pos; public TouchPhase phase; }
     List<QueuedTouch> queuedTouches = new List<QueuedTouch>();
+    /*
+      함수: QueueTouch(int id, Vector2 pos, TouchPhase phase)
+      하는 일: 검증용으로 주입한 터치를 대기열에 넣어 다음 입력 처리에서 실제 터치처럼 쓰게 한다
+      입력: 터치 id, 화면 좌표 pos, 단계 phase 출력: 없음(대기열에 추가)
+      주의: 실제 손가락 입력이 있을 때와 섞이면 주입 입력이 우선하므로 검증 중에만 쓴다
+    */
     public void QueueTouch(int id, Vector2 pos, TouchPhase phase)
     { queuedTouches.Add(new QueuedTouch { id = id, pos = pos, phase = phase }); }
     public const float BaseMoveSpeed = 13.8f; // v7: 3x of v6 4.6
@@ -141,6 +147,12 @@ public class Bootstrap : MonoBehaviour
 
     // v7: gentle ground undulation, flat in facility zone. Deterministic so
     // mesh, junk placement, player and bots all agree on height.
+    /*
+      함수: GroundHeight(float x, float z)
+      하는 일: 좌표에 맞는 땅 높이를 계산한다. 시설 구역 안은 평평하고 바깥은 완만한 굴곡이 생긴다
+      입력: 월드 x, z 좌표 출력: 땅 높이(float)
+      주의: 결정적 공식이라 지형 메쉬·물건 배치·플레이어·봇이 모두 같은 값을 써야 어긋나지 않는다
+    */
     public static float GroundHeight(float x, float z)
     {
         float d = new Vector2(x, z - 4f).magnitude;
@@ -153,6 +165,12 @@ public class Bootstrap : MonoBehaviour
     }
     static readonly Color SkyCol = new Color(0.85f, 0.68f, 0.47f);
 
+    /*
+      함수: Awake()
+      하는 일: 게임 시작 초기화. 프레임·화면 방향·플랫폼별 품질·소리 설정을 정하고 플레이어와 HUD 텍스처를 먼저 만든 뒤 단계 로딩을 시작한다
+      입력: 없음(Unity가 호출) 출력: 없음
+      주의: 무거운 월드 생성 전에 카메라와 로딩 화면이 먼저 보여야 하므로 순서를 바꾸면 검은 화면이 길어진다
+    */
     void Awake()
     {
         Instance = this;
@@ -189,6 +207,12 @@ public class Bootstrap : MonoBehaviour
         StartCoroutine(BuildAll());
     }
 
+    /*
+      함수: EnsureFallbackCamera()
+      하는 일: 플레이어 생성에 실패했을 때도 화면이 보이도록 최소 카메라와 오디오 리스너를 만든다
+      입력: 없음 출력: 없음
+      주의: cam이 이미 있으면 아무것도 하지 않는다
+    */
     void EnsureFallbackCamera()
     {
         if (cam != null) return;
@@ -203,6 +227,12 @@ public class Bootstrap : MonoBehaviour
         camGo.AddComponent<AudioListener>();
     }
 
+    /*
+      함수: BuildAll()
+      하는 일: 월드, 부술 물건, 먼지, 소리, 저장 불러오기, 낮 단계, 컬링, 반사 프로브를 단계별로 만들고 로딩 진행률을 갱신한다
+      입력: 없음 출력: 코루틴(IEnumerator), 끝나면 loadingDone=true
+      주의: 각 단계를 예외로 감싸 한 단계가 실패해도 로딩이 멈추지 않게 한다
+    */
     IEnumerator BuildAll()
     {
         yield return null; // let first frame (loading screen) render
@@ -229,10 +259,22 @@ public class Bootstrap : MonoBehaviour
     // builtin shaders are stripped from Android builds, Find returns null
     // on device and new Material(null) throws (the v11 device bug).
     Material particleMatTemplate;
+    /*
+      함수: ParticleShaderOk()
+      하는 일: 파티클용 머티리얼을 만들 수 있는지 확인한다
+      입력: 없음 출력: 가능하면 true
+      주의: 호출할 때마다 머티리얼을 하나 만들므로 진단용으로만 쓴다
+    */
     public bool ParticleShaderOk()
     {
         return ParticleMaterial(Color.white) != null;
     }
+    /*
+      함수: BadgeText()
+      하는 일: 펀치 수, 명중 수, 부순 수와 현재 표적 HP를 한 줄 진단 문구로 만든다
+      입력: 없음 출력: 표시용 문자열
+      주의: 표적이 죽었으면 HP 부분은 붙지 않는다
+    */
     public string BadgeText()
     {
         string t = "Unity v12  PUNCH " + punchCount + " HIT " + hitCount +
@@ -242,6 +284,12 @@ public class Bootstrap : MonoBehaviour
                  Mathf.Max(0, stickyTarget.hp) + "/" + stickyTarget.maxHp;
         return t;
     }
+    /*
+      함수: ParticleMaterial(Color col)
+      하는 일: 파티클용 머티리얼을 색을 입혀 복제해 준다. Resources 셰이더를 우선 쓰고 없으면 대체 셰이더를 찾는다
+      입력: 색 col 출력: 새 Material 또는 실패 시 null
+      주의: 빌드에서 빠지는 내장 파티클 셰이더를 직접 찾으면 실기기에서 null이 되어 예외가 날 수 있다
+    */
     Material ParticleMaterial(Color col)
     {
         try
@@ -262,6 +310,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     Texture2D softDotTex;
+    /*
+      함수: SoftDotTexture()
+      하는 일: 가운데가 진하고 가장자리가 투명한 부드러운 점 텍스처를 만들어 캐시한다
+      입력: 없음 출력: 64x64 Texture2D
+      주의: 처음 한 번만 만들고 이후에는 같은 텍스처를 돌려준다
+    */
     Texture2D SoftDotTexture()
     {
         if (softDotTex != null) return softDotTex;
@@ -276,6 +330,12 @@ public class Bootstrap : MonoBehaviour
         return softDotTex;
     }
 
+    /*
+      함수: Mat(Color c, Texture tex = null, float gloss = 0.15f)
+      하는 일: 색, 텍스처, 광택을 지정해 표준 머티리얼을 만든다
+      입력: 색 c, 텍스처 tex(선택), 광택 gloss(선택) 출력: 새 Material
+      주의: 호출마다 새 머티리얼이 생기므로 대량 생성에는 캐시 쪽을 쓴다
+    */
     Material Mat(Color c, Texture tex = null, float gloss = 0.15f)
     {
         var sh = Shader.Find("Standard");
@@ -288,6 +348,12 @@ public class Bootstrap : MonoBehaviour
         return m;
     }
 
+    /*
+      함수: Tex(string name)
+      하는 일: Resources/Textures에서 이름으로 텍스처를 불러와 캐시한다
+      입력: 텍스처 이름 name 출력: Texture2D 또는 없으면 null
+      주의: 실패한 null도 캐시되므로 이름 오타는 계속 null로 남는다
+    */
     Texture2D Tex(string name)
     {
         Texture2D t;
@@ -297,6 +363,12 @@ public class Bootstrap : MonoBehaviour
         return t;
     }
 
+    /*
+      함수: LoadModel(string name)
+      하는 일: Resources/Models에서 이름으로 모델 프리팹을 불러와 캐시한다
+      입력: 모델 이름 name 출력: GameObject 프리팹 또는 없으면 null
+      주의: 없으면 오류 로그를 남기고 null을 캐시한다
+    */
     GameObject LoadModel(string name)
     {
         GameObject go;
@@ -308,6 +380,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // instantiate, scale so max horizontal/vertical size = targetSize (by height if byHeight), ground at y=0 of parent
+    /*
+      함수: SpawnModel(string name, Vector3 pos, float yawDeg, float targetSize, bool byHeight, Transform parent = null, Color? tint = null)
+      하는 일: 모델을 복제해 위치·회전·목표 크기에 맞게 놓고, 틴트별 머티리얼을 공유하며 질감 보정을 적용한다
+      입력: 모델 이름, 위치, yaw 각도, 목표 크기, 높이 기준 여부, 부모, 틴트 출력: 생성된 GameObject 또는 모델이 없으면 null
+      주의: 부모가 카메라면 땅 정렬을 하지 않으므로 팔 같은 부착물과 월드 물건을 구분해야 한다
+    */
     GameObject SpawnModel(string name, Vector3 pos, float yawDeg, float targetSize, bool byHeight, Transform parent = null, Color? tint = null)
     {
         var prefab = LoadModel(name);
@@ -375,6 +453,12 @@ public class Bootstrap : MonoBehaviour
         return go;
     }
 
+    /*
+      함수: GetBounds(GameObject go)
+      하는 일: 자식 렌더러들의 경계를 합쳐 오브젝트 전체 경계 상자를 구한다
+      입력: 대상 go 출력: Bounds
+      주의: 렌더러가 없으면 위치 중심의 1 크기 상자를 돌려준다
+    */
     Bounds GetBounds(GameObject go)
     {
         var rends = go.GetComponentsInChildren<Renderer>();
@@ -387,6 +471,12 @@ public class Bootstrap : MonoBehaviour
     // v10: register any spawned model as breakable junk with an oriented
     // footprint. Used for ring junk AND the perimeter container wall, which
     // was decorative-only (no Junk/HP) so punches got no reaction at all.
+    /*
+      함수: RegisterJunk(GameObject go, string kind, int hp, int scrap, float yawDeg, bool perimeter = false)
+      하는 일: 생성된 모델에 Junk 컴포넌트를 붙여 HP·고철량·종류·회전 기준 발자국 크기를 등록한다
+      입력: 오브젝트, 종류, HP, 고철량, yaw 각도, 외곽 여부 출력: 등록된 Junk
+      주의: 긴 컨테이너도 표면 거리로 맞도록 방향 있는 반쪽 크기를 계산한다
+    */
     Junk RegisterJunk(GameObject go, string kind, int hp, int scrap, float yawDeg, bool perimeter = false)
     {
         var junk = go.AddComponent<Junk>();
@@ -425,6 +515,12 @@ public class Bootstrap : MonoBehaviour
 
     // v10: XZ distance from a point to the junk's oriented footprint surface
     // (0 when inside), plus the closest surface point for angle checks.
+    /*
+      함수: JunkSurfaceDist(Junk j, Vector3 origin, out Vector3 closest)
+      하는 일: 점과 물건의 방향 있는 발자국 표면 사이 XZ 거리를 구하고 가장 가까운 표면점을 돌려준다
+      입력: 물건 j, 기준점 origin 출력: 거리(float)와 out closest 표면점
+      주의: 높이(y)는 무시하므로 위아래 차이는 거리에 들어가지 않는다
+    */
     float JunkSurfaceDist(Junk j, Vector3 origin, out Vector3 closest)
     {
         float rad = j.baseYaw * Mathf.Deg2Rad;
@@ -439,6 +535,12 @@ public class Bootstrap : MonoBehaviour
         return Mathf.Sqrt(dx * dx + dz * dz);
     }
 
+    /*
+      함수: Box(string name, Vector3 pos, Vector3 scale, Material mat, float yawDeg = 0f, Transform parent = null)
+      하는 일: 큐브 프리미티브를 만들어 위치·크기·머티리얼·회전을 적용하고 콜라이더를 제거한다
+      입력: 이름, 위치, 크기, 머티리얼, yaw 각도, 부모 출력: 생성된 GameObject
+      주의: 그림자는 끄므로 접지 그림자가 필요하면 따로 둔다
+    */
     GameObject Box(string name, Vector3 pos, Vector3 scale, Material mat, float yawDeg = 0f, Transform parent = null)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -453,6 +555,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // v7: procedural grain/speckle detail texture (own code, no external asset)
+    /*
+      함수: MakeGrainTexture(int n)
+      하는 일: 노이즈를 섞어 땅 질감용 알갱이 텍스처를 절차적으로 만든다
+      입력: 한 변 픽셀 수 n 출력: Texture2D
+      주의: 고정 시드라 매번 같은 무늬가 나온다
+    */
     Texture2D MakeGrainTexture(int n)
     {
         var tex = new Texture2D(n, n, TextureFormat.RGB24, true);
@@ -477,6 +585,12 @@ public class Bootstrap : MonoBehaviour
         return tex;
     }
 
+    /*
+      함수: MakeGroundMesh(float size, int seg)
+      하는 일: 격자 정점에 GroundHeight를 적용해 굴곡 있는 땅 메쉬를 만든다
+      입력: 크기 size, 분할 수 seg 출력: Mesh
+      주의: 중심 z가 4로 치우쳐 있어 시설 중심과 맞춰져 있다
+    */
     Mesh MakeGroundMesh(float size, int seg)
     {
         var verts = new Vector3[(seg + 1) * (seg + 1)];
@@ -506,6 +620,12 @@ public class Bootstrap : MonoBehaviour
         return mesh;
     }
 
+    /*
+      함수: BuildWorld()
+      하는 일: 하늘·안개·햇빛·땅·외곽 컨테이너 벽·크레인·중앙 시설·프레스·도우미 봇·소품·충전기 빛까지 월드 전체를 생성한다
+      입력: 없음 출력: 없음(씬 오브젝트 생성)
+      주의: 외곽 컨테이너도 부술 수 있게 Junk로 등록되며, 중앙 시설 구역에는 부술 물건을 두지 않는다
+    */
     void BuildWorld()
     {
         // gradient sky with sun disc (built-in procedural skybox, free)
@@ -832,6 +952,12 @@ public class Bootstrap : MonoBehaviour
         BuildGrass();
     }
 
+    /*
+      함수: MakeRadialTexture(int n)
+      하는 일: 중심에서 가장자리로 투명해지는 방사형 텍스처를 만든다
+      입력: 한 변 픽셀 수 n 출력: Texture2D
+      주의: 호출마다 새로 만들므로 자주 부르면 텍스처가 쌓인다
+    */
     Texture2D MakeRadialTexture(int n)
     {
         var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
@@ -847,6 +973,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // v6: environment reflection probe (hq3 real.js PMREM equivalent), rendered once
+    /*
+      함수: RenderReflectionProbe()
+      하는 일: 반사 프로브를 만들어 한 번 렌더링해 금속 반사를 입힌다
+      입력: 없음 출력: 없음
+      주의: WebGL 실기기에서는 멈춤·검은 화면 우려로 건너뛴다
+    */
     void RenderReflectionProbe()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -866,6 +998,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // v6: purification grass (hq3 gfx.js) - merged blade cones, grow as yard is cleaned
+    /*
+      함수: BuildGrass()
+      하는 일: 풀잎 메쉬를 여러 덩어리로 합쳐 정화 진행에 따라 자라나는 풀을 배치한다
+      입력: 없음 출력: 없음
+      주의: 처음에는 낮게 깔리고 ApplyPurification이 높이를 조절한다
+    */
     void BuildGrass()
     {
         var blade = new Mesh();
@@ -917,11 +1055,23 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
+    /*
+      함수: CleanFrac()
+      하는 일: 이번 세션에 부순 비율을 0~1로 계산한다
+      입력: 없음 출력: 정화 비율(float)
+      주의: 초기 물건 수가 0이면 0을 돌려준다
+    */
     float CleanFrac()
     {
         return totalJunkInitial > 0 ? Mathf.Clamp01((float)destroyedSession / totalJunkInitial) : 0f;
     }
 
+    /*
+      함수: ApplyPurification()
+      하는 일: 정화 비율에 따라 풀 덩어리를 보이게 하고 높이를 키운다
+      입력: 없음 출력: 없음
+      주의: 비율이 아주 낮으면 풀을 숨긴다
+    */
     void ApplyPurification()
     {
         float c = CleanFrac();
@@ -934,6 +1084,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     ParticleSystem dustPs;
+    /*
+      함수: MakeDust()
+      하는 일: 공중에 떠다니는 먼지 파티클 시스템을 만든다
+      입력: 없음 출력: 없음
+      주의: WebGL에서는 파티클 수를 줄인다
+    */
     void MakeDust()
     {
         var go = new GameObject("AmbientDust");
@@ -973,6 +1129,12 @@ public class Bootstrap : MonoBehaviour
         go.transform.position = new Vector3(0, 2.2f, 0);
     }
 
+    /*
+      함수: SpawnJunk()
+      하는 일: 종류별 모델·HP·고철량·가중치 표를 따라 외곽 링에 부술 물건을 무더기로 배치하고 일부는 위에 쌓는다
+      입력: 없음 출력: 코루틴(IEnumerator)
+      주의: 중앙 시설 구역은 비워 두고, 로딩이 멈추지 않게 중간중간 프레임을 넘긴다
+    */
     IEnumerator SpawnJunk()
     {
         // kind, model, targetSize, byHeight, hp, scrap, weight
@@ -1103,6 +1265,12 @@ public class Bootstrap : MonoBehaviour
         foreach (var kv in kc) Debug.Log("KINDCOUNT " + kv.Key + "=" + kv.Value);
     }
 
+    /*
+      함수: BuildPlayer()
+      하는 일: 플레이어와 카메라, 화면 보정 효과, 양쪽 로봇 팔을 만든다
+      입력: 없음 출력: 없음
+      주의: 팔은 카메라 자식이라 시점과 함께 움직인다
+    */
     void BuildPlayer()
     {
         player = new GameObject("Player").transform;
@@ -1140,6 +1308,12 @@ public class Bootstrap : MonoBehaviour
         armLHome = armL.localPosition;
     }
 
+    /*
+      함수: MakeArm(string model, Vector3 localPos)
+      하는 일: 모델을 카메라에 붙여 로봇 팔로 만들고, 모델이 없으면 상자 팔로 대체한다
+      입력: 모델 이름, 카메라 기준 위치 출력: 팔 Transform
+      주의: 좌우에 따라 회전이 거울처럼 바뀐다
+    */
     Transform MakeArm(string model, Vector3 localPos)
     {
         var go = SpawnModel(model, Vector3.zero, 0f, 0.90f, false, cam.transform, new Color(0.98f, 0.90f, 0.80f));
@@ -1156,6 +1330,12 @@ public class Bootstrap : MonoBehaviour
         return go.transform;
     }
 
+    /*
+      함수: MakeHudTextures()
+      하는 일: HUD용 흰 텍스처, 스틱, 노브, 미니맵 텍스처를 준비한다
+      입력: 없음 출력: 없음
+      주의: 미니맵은 점 필터라 픽셀이 또렷하게 보인다
+    */
     void MakeHudTextures()
     {
         whiteTex = new Texture2D(1, 1);
@@ -1167,6 +1347,12 @@ public class Bootstrap : MonoBehaviour
         minimapTex.filterMode = FilterMode.Point;
     }
 
+    /*
+      함수: MakeStickTexture(int n)
+      하는 일: 조이스틱 바탕 원과 상하좌우 꺾쇠 무늬 텍스처를 그린다
+      입력: 한 변 픽셀 수 n 출력: Texture2D
+      주의: 글자 없는 회색 무늬로 그린다
+    */
     Texture2D MakeStickTexture(int n)
     {
         var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
@@ -1197,6 +1383,12 @@ public class Bootstrap : MonoBehaviour
         return tex;
     }
 
+    /*
+      함수: MakeKnobTexture(int n)
+      하는 일: 조이스틱 손잡이 원 텍스처를 음영 있게 그린다
+      입력: 한 변 픽셀 수 n 출력: Texture2D
+      주의: 가장자리는 투명하게 비운다
+    */
     Texture2D MakeKnobTexture(int n)
     {
         var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
@@ -1220,6 +1412,12 @@ public class Bootstrap : MonoBehaviour
         return tex;
     }
 
+    /*
+      함수: Update()
+      하는 일: 매 프레임 입력, 이동과 충돌, 카메라 흔들림, 발소리, 각종 갱신(파편·쌓인 물건·수집·프레스·봇), 낮 변화, 자동 저장과 컬링을 처리한다
+      입력: 없음(Unity가 호출) 출력: 없음
+      주의: 로딩이 끝나기 전에는 아무것도 하지 않는다
+    */
     void Update()
     {
         if (!loadingDone) return;
@@ -1355,6 +1553,12 @@ public class Bootstrap : MonoBehaviour
     // cleared, any finger currently inside the punch zone punches (tap or
     // hold, immediate on Began), and look-drag only uses fingers that are
     // in neither stick zone.
+    /*
+      함수: HandleInput()
+      하는 일: 실제 터치와 주입 터치, 마우스 대체 입력을 읽어 이동 스틱·펀치·시점 드래그·버튼 눌림으로 나눈다
+      입력: 없음 출력: 없음(상태 변수 갱신)
+      주의: 역할을 매 프레임 다시 판단하므로 펀치 구역으로 미끄러져 들어온 손가락도 펀치한다
+    */
     void HandleInput()
     {
         float w = Screen.width, h = Screen.height;
@@ -1471,6 +1675,12 @@ public class Bootstrap : MonoBehaviour
         else { punchHeld = false; punchActive = false; punchStick = Vector2.zero; }
     }
 
+    /*
+      함수: AnimateArms()
+      하는 일: 펀치 진행도에 따라 한쪽 팔을 앞으로 뻗고 비틀며, 평소에는 살짝 흔든다
+      입력: 없음 출력: 없음
+      주의: 팔 오브젝트가 있어야 하며 홈 위치를 기준으로 움직인다
+    */
     void AnimateArms()
     {
         punchT = Mathf.Min(1f, punchT + Time.deltaTime * 4.2f);
@@ -1486,6 +1696,12 @@ public class Bootstrap : MonoBehaviour
         armL.localPosition = lPos + new Vector3(0, -sway, 0);
     }
 
+    /*
+      함수: TryPunch()
+      하는 일: 쿨다운을 확인하고 펀치를 날려, 거리와 각도 점수가 가장 좋은 물건을 골라 맞힌다
+      입력: 없음 출력: 없음
+      주의: 고정 표적(sticky)이 살아 있으면 그쪽을 강하게 우선한다
+    */
     public void TryPunch()
     {
         if (punchCooldown > 0f) return;
@@ -1545,6 +1761,12 @@ public class Bootstrap : MonoBehaviour
     // hp<=0 check, so junk took 65 hits, HP went deeply negative, the HP
     // bar never showed and nothing was ever destroyed. Nothing cosmetic
     // may ever sit between damage and destruction again.
+    /*
+      함수: HitJunk(Junk j)
+      하는 일: 물건 HP를 깎고 HP 바와 흔들림, 번쩍임, 소리를 내며, HP가 다하면 파괴를 먼저 처리한다
+      입력: 맞은 물건 j 출력: 없음
+      주의: 연출보다 파괴 판정을 먼저 해야 연출 예외로 파괴가 막히지 않는다
+    */
     void HitJunk(Junk j)
     {
         if (j == null || j.dead) return;
@@ -1584,6 +1806,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // v6: stacked junk falls when its support is smashed; wobble decay (hq3 phys.js/gfx.js)
+    /*
+      함수: UpdateStacked()
+      하는 일: 흔들리는 물건의 기울기를 줄이고, 받침이 부서져 떨어지는 물건을 중력으로 내린다
+      입력: 없음 출력: 없음
+      주의: 떨어진 물건의 중심과 발자국 기준이 함께 갱신되어야 한다
+    */
     void UpdateStacked()
     {
         float dt = Time.deltaTime;
@@ -1617,6 +1845,12 @@ public class Bootstrap : MonoBehaviour
 
     // v6: the model itself shatters into seed-cluster shards (hq3 big.js),
     // reimplemented for Unity meshes. Shared materials are reused.
+    /*
+      함수: Shatter(Junk j)
+      하는 일: 물건 메쉬 삼각형을 씨앗 무리별로 나눠 조각 파편으로 흩어지게 만든다
+      입력: 부서지는 물건 j 출력: 없음
+      주의: 읽을 수 없는 메쉬나 삼각형이 너무 많으면 건너뛰고, 예외가 나도 게임은 계속된다
+    */
     void Shatter(Junk j)
     {
         try
@@ -1743,6 +1977,12 @@ public class Bootstrap : MonoBehaviour
         catch (System.Exception e) { Debug.LogError("Shatter " + e.Message); }
     }
 
+    /*
+      함수: UpdateDebris()
+      하는 일: 파편에 속도·중력·회전을 적용하고 수명이 다하면 메쉬와 함께 지운다
+      입력: 없음 출력: 없음
+      주의: 목록을 뒤에서부터 지워 인덱스가 어긋나지 않게 한다
+    */
     void UpdateDebris()
     {
         float dt = Time.deltaTime;
@@ -1777,6 +2017,12 @@ public class Bootstrap : MonoBehaviour
     // v12: removal/count guaranteed; every effect is individually guarded
     // and runs after the junk is already dead. (v11: Burst threw at the top
     // of this method on device, so removal never happened.)
+    /*
+      함수: DestroyJunk(Junk j)
+      하는 일: 물건을 목록에서 빼고 부순 수를 올린 뒤 고철 수집물을 떨어뜨리고 연출과 저장을 한다
+      입력: 부술 물건 j 출력: 없음
+      주의: dead 표시로 한 번만 파괴되며, 제거와 개수 올리기를 연출보다 먼저 보장한다
+    */
     void DestroyJunk(Junk j)
     {
         if (j == null || j.dead) return;
@@ -1819,12 +2065,24 @@ public class Bootstrap : MonoBehaviour
     }
 
     // v12: cosmetic only — must NEVER throw into gameplay code.
+    /*
+      함수: Burst(Vector3 pos, Color col, int count, float speed, float size)
+      하는 일: 파티클 폭발 연출을 예외로부터 보호해 실행한다
+      입력: 위치, 색, 개수, 속도, 크기 출력: 없음
+      주의: 연출 전용이라 실패해도 게임 진행을 막으면 안 된다
+    */
     void Burst(Vector3 pos, Color col, int count, float speed, float size)
     {
         try { BurstInner(pos, col, count, speed, size); }
         catch (System.Exception e) { Debug.LogError("Burst " + e.Message); }
     }
 
+    /*
+      함수: BurstInner(Vector3 pos, Color col, int count, float speed, float size)
+      하는 일: 실제 파티클 시스템을 만들어 한 번 터뜨리고 수명 뒤 스스로 지워지게 한다
+      입력: 위치, 색, 개수, 속도, 크기 출력: 없음
+      주의: WebGL에서는 개수를 절반으로 줄인다
+    */
     void BurstInner(Vector3 pos, Color col, int count, float speed, float size)
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -1859,6 +2117,12 @@ public class Bootstrap : MonoBehaviour
         Destroy(go, 1.4f);
     }
 
+    /*
+      함수: UpdatePickups(float dt = -1f)
+      하는 일: 떨어진 고철을 자석 범위 안에서 플레이어 쪽으로 끌어당기고 닿으면 수집한다
+      입력: 시간 간격 dt(음수면 프레임 시간 사용) 출력: 없음
+      주의: 검증용으로 큰 dt를 나눠 여러 번 부를 수 있다
+    */
     void UpdatePickups(float dt = -1f)
     {
         if (dt < 0f) dt = Time.deltaTime;
@@ -1895,6 +2159,12 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
+    /*
+      함수: UpdatePresses()
+      하는 일: 프레스 램 애니메이션을 돌리고, 가까이에서 고철 5개를 큐브로, 큐브를 에너지로 바꾼다
+      입력: 없음 출력: 없음
+      주의: 쿨다운 중에는 변환하지 않지만 램 움직임은 계속된다
+    */
     void UpdatePresses()
     {
         pressCooldown -= Time.deltaTime;
@@ -1931,6 +2201,12 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
+    /*
+      함수: SyncTower()
+      하는 일: 보유 큐브 수에 맞춰 큐브 탑 오브젝트를 늘리거나 줄인다
+      입력: 없음 출력: 없음
+      주의: 3x3 격자로 층을 쌓는다
+    */
     void SyncTower()
     {
         while (towerCubes.Count < cubeCount)
@@ -1952,6 +2228,12 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
+    /*
+      함수: UpdateHelper()
+      하는 일: 수집 봇이 가까운 고철을 주워 플레이어에게 가져오거나 플레이어 곁을 따라다닌다
+      입력: 없음 출력: 없음
+      주의: helpersFrozen이면 검증 방해를 막기 위해 멈춘다
+    */
     void UpdateHelper()
     {
         if (helpersFrozen) return;
@@ -1985,6 +2267,12 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
+    /*
+      함수: BuyUpgrade(int which)
+      하는 일: 고철 5개를 써서 펀치·속도·자석 중 하나를 강화하고 저장한다
+      입력: 강화 번호 which(0 펀치, 1 속도, 그 외 자석) 출력: 성공하면 true
+      주의: 고철이 모자라면 아무것도 바꾸지 않고 false를 돌려준다
+    */
     public bool BuyUpgrade(int which)
     {
         int cost = 5;
@@ -1999,11 +2287,41 @@ public class Bootstrap : MonoBehaviour
         return true;
     }
 
+    /*
+      함수: ActivateScanner()
+      하는 일: 스캐너를 5초 동안 켜서 물건 위치 표시가 나오게 한다
+      입력: 없음 출력: 없음
+      주의: timeAlive 기준이라 게임 시간으로 잰다
+    */
     public void ActivateScanner() { scannerUntil = timeAlive + 5f; lastEvent = "scanner"; }
+    /*
+      함수: ScannerActive()
+      하는 일: 스캐너가 아직 켜져 있는지 알려준다
+      입력: 없음 출력: 켜져 있으면 true
+      주의: 종료 시각과 같아지면 꺼진 것으로 본다
+    */
     public bool ScannerActive() { return timeAlive < scannerUntil; }
+    /*
+      함수: SetUpgradeOpen(bool open)
+      하는 일: 강화 패널 열림 상태를 정한다
+      입력: 열림 여부 open 출력: 없음
+      주의: 실제 그리기는 OnGUI와 캡처 쪽이 맡는다
+    */
     public void SetUpgradeOpen(bool open) { upgradeOpen = open; }
+    /*
+      함수: SimulatePress()
+      하는 일: 프레스 쿨다운을 없애고 즉시 프레스 판정을 한 번 돌린다
+      입력: 없음 출력: 없음
+      주의: 검증용이라 실제 거리와 재료 조건은 그대로 적용된다
+    */
     public void SimulatePress() { pressCooldown = 0f; UpdatePresses(); }
 
+    /*
+      함수: QuestLines()
+      하는 일: 퀘스트 목표 6개의 완료 표시와 진행 수치를 문자열 배열로 만든다
+      입력: 없음 출력: 목표 문구 배열
+      주의: 누적 수치 기준이라 세션이 바뀌어도 완료 상태가 유지된다
+    */
     string[] QuestLines()
     {
         return new[]
@@ -2022,6 +2340,12 @@ public class Bootstrap : MonoBehaviour
     // (detail albedo multiplies x2, so mid-gray detail = unchanged) instead of
     // replacing main texture with rust, which turned everything brown mush.
     Texture2D _grimeTex;
+    /*
+      함수: GrimeTexture()
+      하는 일: 녹과 때 얼룩 무늬 텍스처를 절차적으로 만들어 캐시한다
+      입력: 없음 출력: 512x512 Texture2D
+      주의: 고정 시드라 매번 같은 얼룩이 나온다
+    */
     Texture2D GrimeTexture()
     {
         if (_grimeTex != null) return _grimeTex;
@@ -2063,6 +2387,12 @@ public class Bootstrap : MonoBehaviour
         return tex;
     }
 
+    /*
+      함수: SetGrimeDetail(Material m, string texName, float scale)
+      하는 일: 머티리얼 디테일 맵에 때 텍스처를 넣고 배율을 정한다
+      입력: 머티리얼 m, 텍스처 이름, 배율 scale 출력: 없음
+      주의: texName은 현재 쓰지 않고 GrimeTexture를 항상 쓴다
+    */
     void SetGrimeDetail(Material m, string texName, float scale)
     {
         m.SetTexture("_DetailAlbedoMap", GrimeTexture());
@@ -2070,6 +2400,12 @@ public class Bootstrap : MonoBehaviour
         m.EnableKeyword("_DETAIL_MULX2");
     }
 
+    /*
+      함수: EnhanceMaterial(Material m, string modelName)
+      하는 일: 모델 종류에 따라 녹 디테일, 광택, 금속성, 색 보정을 머티리얼에 적용한다
+      입력: 머티리얼 m, 모델 이름 출력: 없음
+      주의: 공유 머티리얼을 직접 바꾸므로 같은 머티리얼을 쓰는 물건 전체에 적용된다
+    */
     void EnhanceMaterial(Material m, string modelName)
     {
         string bump = null;
@@ -2113,6 +2449,12 @@ public class Bootstrap : MonoBehaviour
 
     // ===== stage3 additions =====
     Material _shadowMat;
+    /*
+      함수: ShadowMat()
+      하는 일: 접지 그림자용 반투명 방사형 머티리얼을 만들어 캐시한다
+      입력: 없음 출력: Material
+      주의: 처음 한 번만 만들고 이후에는 같은 것을 돌려준다
+    */
     Material ShadowMat()
     {
         if (_shadowMat != null) return _shadowMat;
@@ -2131,6 +2473,12 @@ public class Bootstrap : MonoBehaviour
         return _shadowMat;
     }
 
+    /*
+      함수: BuildUpgradeStation(Vector3 pos)
+      하는 일: 강화소 건물 본체, 지붕, 차양, 파이프, 탱크, 화면, 소품을 만들어 배치한다
+      입력: 중심 위치 pos 출력: 건물 루트 Transform
+      주의: 소품은 부술 수 없는 시설 장식이다
+    */
     Transform BuildUpgradeStation(Vector3 pos)
     {
         var root = new GameObject("UpgradeStation");
@@ -2191,6 +2539,12 @@ public class Bootstrap : MonoBehaviour
         return root.transform;
     }
 
+    /*
+      함수: UpdateDestroyer()
+      하는 일: 파괴 봇이 가까운 물건으로 이동해 쿨다운마다 때려 부순다
+      입력: 없음 출력: 없음
+      주의: helpersFrozen이면 멈추고, 표적이 없으면 플레이어 곁으로 돌아온다
+    */
     void UpdateDestroyer()
     {
         if (helpersFrozen) return;
@@ -2228,6 +2582,12 @@ public class Bootstrap : MonoBehaviour
             GroundHeight(destroyerBot.position.x, destroyerBot.position.z) + Mathf.Abs(Mathf.Sin(timeAlive * 6f)) * 0.06f, destroyerBot.position.z);
     }
 
+    /*
+      함수: UpdateCarrier()
+      하는 일: 운반 봇이 고철을 집어 플레이어에게 가져다주거나 다음 고철을 찾는다
+      입력: 없음 출력: 없음
+      주의: helpersFrozen이면 멈추며, 들고 있는 고철은 봇 위에 붙어 움직인다
+    */
     void UpdateCarrier()
     {
         if (helpersFrozen) return;
@@ -2274,6 +2634,12 @@ public class Bootstrap : MonoBehaviour
             GroundHeight(carrierBot.position.x, carrierBot.position.z) + Mathf.Abs(Mathf.Sin(timeAlive * 5.5f + 2f)) * 0.05f, carrierBot.position.z);
     }
 
+    /*
+      함수: ApplyDayPhase()
+      하는 일: 낮 단계에 따라 태양 각도·색·세기, 안개, 하늘과 주변광 색을 바꾼다
+      입력: 없음 출력: 없음
+      주의: 0은 한낮, 0.5는 노을, 1은 다시 한낮으로 삼각형처럼 오간다
+    */
     public void ApplyDayPhase()
     {
         // dayPhase 0=noon, 0.5=sunset, 1=back to noon (triangle)
@@ -2307,8 +2673,20 @@ public class Bootstrap : MonoBehaviour
         }
         if (cam != null) cam.backgroundColor = Color.Lerp(SkyCol, new Color(0.86f, 0.50f, 0.30f), t);
     }
+    /*
+      함수: SetDayPhase(float p)
+      하는 일: 낮 단계를 고정값으로 정하고 즉시 적용한다
+      입력: 단계 p 출력: 없음
+      주의: freezeDay가 켜져 자동 순환이 멈춘다
+    */
     public void SetDayPhase(float p) { dayPhase = p; freezeDay = true; ApplyDayPhase(); }
 
+    /*
+      함수: UpdateCulling()
+      하는 일: 플레이어에서 먼 물건의 렌더러를 꺼서 그리기 부담을 줄인다
+      입력: 없음 출력: 없음
+      주의: WebGL은 더 가까운 거리부터 끈다
+    */
     void UpdateCulling()
     {
         foreach (var j in junks)
@@ -2326,6 +2704,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // ---- save / load (PlayerPrefs) ----
+    /*
+      함수: SaveProgress()
+      하는 일: 고철, 큐브, 에너지, 부순 수, 누적 수치, 강화 단계를 PlayerPrefs에 저장한다
+      입력: 없음 출력: 없음
+      주의: 키 이름이 g3_ 접두사로 고정되어 있어 바꾸면 기존 저장이 끊긴다
+    */
     public void SaveProgress()
     {
         PlayerPrefs.SetInt("g3_scrap", scrapCount);
@@ -2341,6 +2725,12 @@ public class Bootstrap : MonoBehaviour
     }
     // v12: clamp every loaded value. A corrupted/legacy save must never
     // produce zero/negative damage or absurd speed/magnet.
+    /*
+      함수: LoadProgress()
+      하는 일: PlayerPrefs 저장을 읽어 범위를 제한한 값으로 복원하고 파생 능력치를 다시 계산한다
+      입력: 없음 출력: 없음
+      주의: 저장이 없으면 기본값을 유지하고, 깨진 값은 허용 범위로 잘라낸다
+    */
     public void LoadProgress()
     {
         if (!PlayerPrefs.HasKey("g3_scrap")) return;
@@ -2360,6 +2750,12 @@ public class Bootstrap : MonoBehaviour
         SyncTower();
         Debug.Log("LOAD scrap=" + scrapCount + " cube=" + cubeCount + " destroyed=" + destroyed);
     }
+    /*
+      함수: ResetProgress()
+      하는 일: 저장 키를 지우고 자원과 강화, 능력치를 처음 값으로 되돌린다
+      입력: 없음 출력: 없음
+      주의: 부순 물건 자체는 되살리지 않으므로 완전 초기화는 재시작이 필요하다
+    */
     public void ResetProgress()
     {
         foreach (var k in new[] { "g3_scrap","g3_cube","g3_energy","g3_destroyed","g3_totalCubes","g3_totalCharges","g3_upPunch","g3_upSpeed","g3_upMagnet" })
@@ -2370,10 +2766,28 @@ public class Bootstrap : MonoBehaviour
         punchDamage = 2; moveSpeed = BaseMoveSpeed; magnetRadius = 4.2f;
         SyncTower();
     }
+    /*
+      함수: OnApplicationPause(bool paused)
+      하는 일: 앱이 일시정지될 때 진행 상황을 저장한다
+      입력: 일시정지 여부 paused 출력: 없음
+      주의: 다시 시작될 때는 저장하지 않는다
+    */
     void OnApplicationPause(bool paused) { if (paused) SaveProgress(); }
+    /*
+      함수: OnApplicationQuit()
+      하는 일: 앱이 종료될 때 진행 상황을 저장한다
+      입력: 없음 출력: 없음
+      주의: 강제 종료에서는 호출이 보장되지 않는다
+    */
     void OnApplicationQuit() { SaveProgress(); }
 
     // ---- synthesized sounds (own code, no external assets / license) ----
+    /*
+      함수: MakeSounds()
+      하는 일: 오디오 소스 풀을 만들고 금속음, 파손음, 수집음 등 모든 효과음과 바람 소리를 코드로 합성한다
+      입력: 없음 출력: 없음
+      주의: 외부 음원 파일 없이 만들며 카메라가 있어야 소스 풀을 붙인다
+    */
     void MakeSounds()
     {
         audioPool = new AudioSource[8];
@@ -2437,6 +2851,12 @@ public class Bootstrap : MonoBehaviour
             windSrc.Play();
         }
     }
+    /*
+      함수: Synth(float seconds, System.Func<float, float, float> fn)
+      하는 일: 시간과 난수를 받는 함수로 샘플을 만들어 오디오 클립으로 굽는다
+      입력: 길이 seconds, 샘플 함수 fn 출력: AudioClip
+      주의: 부드럽게 다듬는 필터가 걸려 원래 파형과 조금 달라진다
+    */
     AudioClip Synth(float seconds, System.Func<float, float, float> fn)
     {
         int rate = 22050;
@@ -2454,6 +2874,12 @@ public class Bootstrap : MonoBehaviour
         clip.SetData(data, 0);
         return clip;
     }
+    /*
+      함수: PlaySnd(AudioClip clip, float vol, float pitch = 1f)
+      하는 일: 풀에서 다음 오디오 소스를 골라 클립을 볼륨과 피치로 재생한다
+      입력: 클립, 볼륨, 피치(선택) 출력: 없음
+      주의: 클립이나 풀이 없으면 조용히 넘어가고 예외도 삼킨다
+    */
     void PlaySnd(AudioClip clip, float vol, float pitch = 1f)
     {
         // v12: sound is cosmetic; never throw into gameplay logic
@@ -2467,13 +2893,31 @@ public class Bootstrap : MonoBehaviour
         }
         catch { }
     }
+    /*
+      함수: SoundsReady()
+      하는 일: 주요 효과음이 모두 만들어졌는지 확인한다
+      입력: 없음 출력: 준비됐으면 true
+      주의: 바람과 발소리까지 포함해 확인한다
+    */
     public bool SoundsReady() { return sndClang != null && sndCrash != null && sndPickup != null && sndPress != null && sndCharge != null && sndWind != null && sndStep != null; }
+    /*
+      함수: CenterJunkCount()
+      하는 일: 중앙 시설 구역 안에 남은 부술 물건 수를 센다
+      입력: 없음 출력: 개수(int)
+      주의: 시설 중심 (0,4)에서 15.5 거리 안을 기준으로 한다
+    */
     public int CenterJunkCount()
     {
         int c = 0;
         foreach (var j in junks) if (j != null && new Vector2(j.center.x, j.center.z - 4f).magnitude < 15.5f) c++;
         return c;
     }
+    /*
+      함수: SimulateHelpers(float seconds)
+      하는 일: 도우미 봇 갱신을 짧은 시간 간격으로 여러 번 돌려 검증한다
+      입력: 시뮬레이션 시간 seconds 출력: 없음
+      주의: 실제 프레임 시간과 별개로 봇만 빠르게 진행시킨다
+    */
     public void SimulateHelpers(float seconds)
     {
         for (float t = 0; t < seconds; t += 0.1f)
@@ -2485,12 +2929,24 @@ public class Bootstrap : MonoBehaviour
     }
 
     // ---- verification hooks ----
+    /*
+      함수: Teleport(float x, float z, float yawDeg, float pitchDeg)
+      하는 일: 플레이어를 지정 좌표의 땅 높이에 놓고 시점 각도를 정한다
+      입력: x, z, yaw 각도, pitch 각도 출력: 없음
+      주의: 충돌 검사를 하지 않으므로 물건 안에 겹칠 수 있다
+    */
     public void Teleport(float x, float z, float yawDeg, float pitchDeg)
     {
         player.position = new Vector3(x, GroundHeight(x, z), z);
         yaw = yawDeg; pitch = pitchDeg;
     }
 
+    /*
+      함수: AimAtNearestJunk(float maxDist)
+      하는 일: 가장 가까운 물건을 찾아 그 앞쪽으로 이동하고 바라보게 한다
+      입력: 허용 최대 거리 maxDist 출력: 찾으면 true
+      주의: 검증용 이동이라 경로 탐색 없이 순간이동한다
+    */
     public bool AimAtNearestJunk(float maxDist)
     {
         Junk best = null;
@@ -2514,6 +2970,12 @@ public class Bootstrap : MonoBehaviour
         return true;
     }
 
+    /*
+      함수: AimAtKind(string kind, float backOff = 3.2f)
+      하는 일: 지정 종류의 가장 가까운 물건 앞쪽으로 이동하고 바라보게 한다
+      입력: 종류 kind, 물건에서 떨어질 거리 backOff 출력: 찾으면 true
+      주의: 쌓인 위쪽 물건과 외곽 물건은 제외한다
+    */
     public bool AimAtKind(string kind, float backOff = 3.2f)
     {
         Junk best = null; float bd = 1e9f;
@@ -2533,7 +2995,19 @@ public class Bootstrap : MonoBehaviour
         return true;
     }
 
+    /*
+      함수: ForcePunch()
+      하는 일: 펀치 쿨다운을 없애고 즉시 펀치를 시도한다
+      입력: 없음 출력: 없음
+      주의: 검증용이라 실제 터치 경로를 거치지 않는다
+    */
     public void ForcePunch() { punchCooldown = 0f; TryPunch(); }
+    /*
+      함수: NearestKindHp(string kind)
+      하는 일: 지정 종류의 가장 가까운 물건 HP를 알려준다
+      입력: 종류 kind 출력: HP 또는 없으면 -1
+      주의: 쌓인 위쪽 물건과 외곽 물건은 제외한다
+    */
     public int NearestKindHp(string kind)
     {
         Junk best = null; float bd = 1e9f;
@@ -2545,13 +3019,31 @@ public class Bootstrap : MonoBehaviour
         }
         return best == null ? -1 : best.hp;
     }
+    /*
+      함수: PickupCount()
+      하는 일: 바닥에 떨어져 있는 고철 수집물 수를 알려준다
+      입력: 없음 출력: 개수(int)
+      주의: 이미 수집된 것은 세지 않는다
+    */
     public int PickupCount() { return pickups.Count; }
+    /*
+      함수: PerimeterCount()
+      하는 일: 외곽 벽 물건 중 남은 수를 센다
+      입력: 없음 출력: 개수(int)
+      주의: 부서진 것은 목록에서 빠져 세지 않는다
+    */
     public int PerimeterCount()
     {
         int c = 0;
         foreach (var j in junks) if (j != null && j.isPerimeter) c++;
         return c;
     }
+    /*
+      함수: KindCount(string kind)
+      하는 일: 지정 종류의 남은 물건 수를 센다
+      입력: 종류 kind 출력: 개수(int)
+      주의: 쌓인 물건과 외곽 물건도 종류가 같으면 함께 센다
+    */
     public int KindCount(string kind)
     {
         int c = 0;
@@ -2559,6 +3051,12 @@ public class Bootstrap : MonoBehaviour
         return c;
     }
     // v10 verification: stand inside the yard facing a perimeter container.
+    /*
+      함수: AimAtPerimeterContainer()
+      하는 일: 남쪽 외곽 컨테이너 앞쪽으로 이동하고 벽을 바라보게 한다
+      입력: 없음 출력: 찾으면 true
+      주의: 검증용이라 도달 가능 거리 안쪽에 선다
+    */
     public bool AimAtPerimeterContainer()
     {
         Junk best = null; float bd = 1e9f;
@@ -2580,6 +3078,12 @@ public class Bootstrap : MonoBehaviour
                   best.halfZ.ToString("0.00") + " hp=" + best.hp + " player=" + np);
         return true;
     }
+    /*
+      함수: PerimeterHp()
+      하는 일: 가장 가까운 외곽 물건의 HP를 알려준다
+      입력: 없음 출력: HP 또는 없으면 -1
+      주의: 쌓인 위쪽 물건은 제외한다
+    */
     public int PerimeterHp()
     {
         Junk best = null; float bd = 1e9f;
@@ -2591,22 +3095,64 @@ public class Bootstrap : MonoBehaviour
         }
         return best == null ? -1 : best.hp;
     }
+    /*
+      함수: AimAtKindLevel(string kind, float backOff)
+      하는 일: 종류 지정 조준을 한 뒤 시점을 수평으로 맞춘다
+      입력: 종류 kind, 떨어질 거리 backOff 출력: 찾으면 true
+      주의: 수평 시점에서 펀치가 닿는지 검증할 때 쓴다
+    */
     public bool AimAtKindLevel(string kind, float backOff)
     {
         bool ok = AimAtKind(kind, backOff);
         if (ok) pitch = 0f; // level view: the old 3D-angle punch missed here
         return ok;
     }
+    /*
+      함수: SimulatePickups(float seconds)
+      하는 일: 고철 수집 갱신을 짧은 간격으로 여러 번 돌린다
+      입력: 시뮬레이션 시간 seconds 출력: 없음
+      주의: 자석 수집이 끝까지 되는지 검증할 때 쓴다
+    */
     public void SimulatePickups(float seconds)
     {
         for (float t = 0; t < seconds; t += 0.05f) UpdatePickups(0.05f);
     }
+    /*
+      함수: JunkCount()
+      하는 일: 남은 부술 물건 전체 수를 알려준다
+      입력: 없음 출력: 개수(int)
+      주의: 외곽 물건도 포함한다
+    */
     public int JunkCount() { return junks.Count; }
+    /*
+      함수: PlayerPos()
+      하는 일: 플레이어 위치를 알려준다
+      입력: 없음 출력: 위치 Vector3
+      주의: 플레이어가 없으면 원점을 돌려준다
+    */
     public Vector3 PlayerPos() { return player != null ? player.position : Vector3.zero; }
+    /*
+      함수: SetObjectives(bool open)
+      하는 일: 목표 패널 열림 상태를 정한다
+      입력: 열림 여부 open 출력: 없음
+      주의: 실제 그리기는 OnGUI와 캡처 쪽이 맡는다
+    */
     public void SetObjectives(bool open) { objectivesOpen = open; }
+    /*
+      함수: SetMoveStick(Vector2 v)
+      하는 일: 이동 스틱 입력값을 직접 정한다
+      입력: 스틱 벡터 v 출력: 없음
+      주의: 크기가 0.05를 넘으면 이동 중으로 본다
+    */
     public void SetMoveStick(Vector2 v) { moveStick = v; moveActive = v.magnitude > 0.05f; }
 
     // v6: minimap (hq3 big.js) - junk dots, presses, player arrow; redrawn 4x/s
+    /*
+      함수: DrawMinimap()
+      하는 일: 미니맵 텍스처를 지우고 시설, 물건, 플레이어 방향 점을 찍는다
+      입력: 없음 출력: 없음
+      주의: 스캐너가 켜졌을 때 물건 점이 더 잘 보이게 바뀐다
+    */
     void DrawMinimap()
     {
         if (minimapTex == null) return;
@@ -2639,6 +3185,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // v6: contextual tip line (hq3 game.js hud tip)
+    /*
+      함수: TipText()
+      하는 일: 현재 자원 상태에 맞는 다음 행동 안내 문구와 정화율을 만든다
+      입력: 없음 출력: 안내 문자열
+      주의: 우선순위가 있어 큐브 안내가 고철 안내보다 먼저 나온다
+    */
     string TipText()
     {
         string clean = "  CLEAN " + Mathf.RoundToInt(CleanFrac() * 100f) + "%";
@@ -2649,13 +3201,31 @@ public class Bootstrap : MonoBehaviour
         return "SMASH JUNK FOR SCRAP" + clean;
     }
 
+    /*
+      함수: DebrisCount()
+      하는 일: 현재 날아다니는 파편 수를 알려준다
+      입력: 없음 출력: 개수(int)
+      주의: 수명이 끝난 파편은 제거되며 세지 않는다
+    */
     public int DebrisCount() { return debris.Count; }
+    /*
+      함수: StackedCount()
+      하는 일: 다른 물건 위에 쌓인 물건 수를 센다
+      입력: 없음 출력: 개수(int)
+      주의: 받침이 부서져 떨어지는 중이면 under가 풀려 세지 않을 수 있다
+    */
     public int StackedCount()
     {
         int c = 0;
         foreach (var j in junks) if (j != null && j.under != null) c++;
         return c;
     }
+    /*
+      함수: ForceDestroyNearest()
+      하는 일: 가장 가까운 물건을 즉시 파괴한다
+      입력: 없음 출력: 파괴하면 true
+      주의: 검증용이라 펀치 판정을 거치지 않는다
+    */
     public bool ForceDestroyNearest()
     {
         Junk best = null; float bd = 1e9f;
@@ -2671,6 +3241,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // ---- verification screenshot: render camera to 780x360 RT and composite HUD ----
+    /*
+      함수: CaptureWithHud(string path)
+      하는 일: 780x360으로 장면을 렌더링하고 HUD 요소를 픽셀로 직접 그려 PNG 파일로 저장한다
+      입력: 저장 경로 path 출력: 없음(파일 저장)
+      주의: 실제 OnGUI와 별도로 그리는 검증용 캡처라 두 화면이 어긋날 수 있다
+    */
     public void CaptureWithHud(string path)
     {
         // sync camera/arms to current yaw/pitch before rendering
@@ -2781,6 +3357,12 @@ public class Bootstrap : MonoBehaviour
         Debug.Log("CAPTURED " + path);
     }
 
+    /*
+      함수: FillRect(Texture2D tex, int x, int y, int w, int h, Color c)
+      하는 일: 텍스처의 사각형 영역을 색 알파만큼 기존 색과 섞어 채운다
+      입력: 텍스처, x, y, 너비, 높이, 색 출력: 없음
+      주의: 텍스처 밖 영역은 건너뛴다
+    */
     void FillRect(Texture2D tex, int x, int y, int w, int h, Color c)
     {
         for (int j = y; j < y + h; j++)
@@ -2792,6 +3374,12 @@ public class Bootstrap : MonoBehaviour
         }
     }
 
+    /*
+      함수: BorderRect(Texture2D tex, int x, int y, int w, int h, Color c)
+      하는 일: 텍스처에 2픽셀 두께 사각형 테두리를 그린다
+      입력: 텍스처, x, y, 너비, 높이, 색 출력: 없음
+      주의: FillRect를 네 번 불러 그린다
+    */
     void BorderRect(Texture2D tex, int x, int y, int w, int h, Color c)
     {
         FillRect(tex, x, y, w, 2, c);
@@ -2800,6 +3388,12 @@ public class Bootstrap : MonoBehaviour
         FillRect(tex, x + w - 2, y, 2, h, c);
     }
 
+    /*
+      함수: BlitTex(Texture2D dst, Texture2D src, int x, int y, int w, int h)
+      하는 일: 원본 텍스처를 목표 크기로 늘려 알파 합성으로 대상 텍스처에 붙인다
+      입력: 대상, 원본, x, y, 너비, 높이 출력: 없음
+      주의: 거의 투명한 픽셀은 건너뛴다
+    */
     void BlitTex(Texture2D dst, Texture2D src, int x, int y, int w, int h)
     {
         for (int j = 0; j < h; j++)
@@ -2865,6 +3459,12 @@ public class Bootstrap : MonoBehaviour
         { ']', new[] { "11100", "00100", "00100", "00100", "00100", "00100", "11100" } },
     };
 
+    /*
+      함수: DrawText(Texture2D tex, int x, int y, string text, int size, Color col, bool centered)
+      하는 일: 5x7 비트맵 글꼴로 텍스처에 대문자 텍스트를 그린다
+      입력: 텍스처, x, y, 문자열, 크기, 색, 가운데 정렬 여부 출력: 없음
+      주의: 글꼴에 없는 문자는 그리지 않는다
+    */
     void DrawText(Texture2D tex, int x, int y, string text, int size, Color col, bool centered)
     {
         text = text.ToUpperInvariant();
@@ -2891,11 +3491,23 @@ public class Bootstrap : MonoBehaviour
     }
 
     // sound toggle: small button left of the battery bar
+    /*
+      함수: SoundRect(float w, float h)
+      하는 일: 화면 크기에 맞는 소리 버튼 사각형을 계산한다
+      입력: 화면 너비 w, 높이 h 출력: Rect
+      주의: 360 높이 기준 배율을 쓴다
+    */
     Rect SoundRect(float w, float h)
     {
         float u = h / 360f;
         return new Rect(w / 2 - 178 * u, h - 40 * u, 86 * u, 30 * u);
     }
+    /*
+      함수: ToggleSound()
+      하는 일: 소리를 켜고 끄며 볼륨과 저장 설정을 바꾼다
+      입력: 없음 출력: 없음
+      주의: PlayerPrefs에 즉시 저장한다
+    */
     public void ToggleSound()
     {
         soundOn = !soundOn;
@@ -2903,6 +3515,12 @@ public class Bootstrap : MonoBehaviour
         PlayerPrefs.SetInt("g3_sound", soundOn ? 1 : 0);
         PlayerPrefs.Save();
     }
+    /*
+      함수: InSoundButton(Vector2 screenPos)
+      하는 일: 화면 좌표가 소리 버튼 안에 있는지 판단한다
+      입력: 왼쪽 아래 원점 좌표 screenPos 출력: 안에 있으면 true
+      주의: GUI 좌표는 왼쪽 위 원점이라 y를 뒤집어 비교한다
+    */
     bool InSoundButton(Vector2 screenPos) // screenPos: bottom-left origin
     {
         var r = SoundRect(Screen.width, Screen.height);
@@ -2911,6 +3529,12 @@ public class Bootstrap : MonoBehaviour
     }
 
     // ---- HUD (IMGUI) ----
+    /*
+      함수: OnGUI()
+      하는 일: 로딩 화면 또는 나침반, 미니맵, 안내, HP 바, 조준점, 목표, 배터리, 강화·스캔·소리 버튼, 스캐너 표시, 조이스틱을 그린다
+      입력: 없음(Unity가 호출) 출력: 없음
+      주의: 로딩 중에는 로딩 화면만 그리고 돌아간다
+    */
     void OnGUI()
     {
         float w = Screen.width, h = Screen.height;
@@ -3066,6 +3690,12 @@ public class Bootstrap : MonoBehaviour
 
     }
 
+    /*
+      함수: DrawStick(Vector2 centerGui, float radius, Vector2 offset)
+      하는 일: 조이스틱 바탕과 손잡이를 GUI에 그린다
+      입력: 중심 GUI 좌표, 반지름, 손잡이 오프셋 출력: 없음
+      주의: GUI y 방향이 반대라 오프셋 y를 뒤집는다
+    */
     void DrawStick(Vector2 centerGui, float radius, Vector2 offset)
     {
         var baseRect = new Rect(centerGui.x - radius, centerGui.y - radius, radius * 2, radius * 2);
@@ -3075,6 +3705,12 @@ public class Bootstrap : MonoBehaviour
         GUI.DrawTexture(new Rect(kc.x - kr, kc.y - kr, kr * 2, kr * 2), knobTex);
     }
 
+    /*
+      함수: DrawPanel(Rect r, Color c)
+      하는 일: 단색 사각형 패널을 GUI에 그린다
+      입력: 사각형 r, 색 c 출력: 없음
+      주의: 이전 GUI 색을 복원한다
+    */
     void DrawPanel(Rect r, Color c)
     {
         var prev = GUI.color;
@@ -3083,6 +3719,12 @@ public class Bootstrap : MonoBehaviour
         GUI.color = prev;
     }
 
+    /*
+      함수: DrawBorder(Rect r, Color c, float t)
+      하는 일: 사각형 네 변에 테두리를 GUI에 그린다
+      입력: 사각형 r, 색 c, 두께 t 출력: 없음
+      주의: DrawPanel을 네 번 불러 그린다
+    */
     void DrawBorder(Rect r, Color c, float t)
     {
         DrawPanel(new Rect(r.x, r.y, r.width, t), c);
@@ -3096,7 +3738,19 @@ public class Bootstrap : MonoBehaviour
 public class GradeEffect : MonoBehaviour
 {
     Material mat;
+    /*
+      함수: Init(Shader sh)
+      하는 일: 화면 보정 효과에 쓸 머티리얼을 셰이더로 만든다
+      입력: 셰이더 sh 출력: 없음
+      주의: 셰이더가 없으면 머티리얼 생성에서 문제가 생길 수 있어 호출 쪽이 확인한다
+    */
     public void Init(Shader sh) { mat = new Material(sh); }
+    /*
+      함수: OnRenderImage(RenderTexture src, RenderTexture dst)
+      하는 일: 렌더링 결과를 보정 머티리얼로 한 번 더 그려 화면에 내보낸다
+      입력: 원본 RenderTexture, 대상 RenderTexture 출력: 없음
+      주의: 머티리얼이 없으면 보정 없이 그대로 복사한다
+    */
     void OnRenderImage(RenderTexture src, RenderTexture dst)
     {
         if (mat != null) Graphics.Blit(src, dst, mat);

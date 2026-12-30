@@ -13,6 +13,12 @@ using UnityEngine;
 // server playtests destroyed junk fine.
 public static class Diag
 {
+    /*
+      함수: Run()
+      하는 일: 셰이더가 에디터에 있는지와 GUID, null 셰이더 머티리얼 생성 시 예외 여부, GraphicsSettings 존재를 로그로 진단하고 에디터를 종료한다
+      입력: 없음 출력: 없음(로그 출력 후 종료)
+      주의: 에디터에는 내장 셰이더가 항상 있어 실기기 스트리핑 문제를 그대로 재현하지는 못한다
+    */
     public static void Run()
     {
         foreach (var name in new[] { "Particles/Standard Unlit", "Sprites/Default", "Standard" })

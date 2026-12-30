@@ -18,9 +18,27 @@ public static class Reverify
     static int lastCarHp = -99; static string carHpSeq = "";
     static string outDir;
 
+    /*
+      함수: PunchPos()
+      하는 일: 펀치 스틱 중심의 화면 좌표를 계산한다
+      입력: 없음 출력: Vector2 좌표
+      주의: 화면 너비·높이 비율 기준이라 해상도가 바뀌어도 같은 위치를 가리킨다
+    */
     static Vector2 PunchPos() { return new Vector2(Screen.width * 0.91f, Screen.height * 0.17f); }
+    /*
+      함수: MoveCenter()
+      하는 일: 이동 스틱 중심의 화면 좌표를 계산한다
+      입력: 없음 출력: Vector2 좌표
+      주의: 화면 너비·높이 비율 기준이라 해상도가 바뀌어도 같은 위치를 가리킨다
+    */
     static Vector2 MoveCenter() { return new Vector2(Screen.width * 0.09f, Screen.height * 0.17f); }
 
+    /*
+      함수: Run()
+      하는 일: 재검증을 시작한다. 빌드 타깃을 Standalone으로 바꾸고 Setup 뒤 플레이 모드를 켠다
+      입력: 없음 출력: 없음
+      주의: Tools.Shoot와 별도 스케줄이라 서로 섞어 돌리지 않는다
+    */
     public static void Run()
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneLinux64)
@@ -36,14 +54,38 @@ public static class Reverify
         EditorApplication.isPlaying = true;
     }
 
+    /*
+      함수: Reverify()
+      하는 일: 정적 생성자. 에디터 업데이트에 Tick을 연결해 재검증 스케줄이 돌게 한다
+      입력: 없음 출력: 없음
+      주의: 클래스가 처음 쓰일 때 한 번만 실행된다
+    */
     static Reverify() { EditorApplication.update += Tick; }
 
+    /*
+      함수: Snap(Bootstrap b)
+      하는 일: 단계 시작 시점의 펀치·명중·파괴 카운터를 저장한다
+      입력: Bootstrap b 출력: 없음
+      주의: Report의 증가분 계산 기준이 된다
+    */
     static void Snap(Bootstrap b) { p0 = b.punchCount; h0 = b.hitCount; d0 = b.destroyed; }
+    /*
+      함수: Report(string name, Bootstrap b)
+      하는 일: 단계 동안 늘어난 펀치·명중·파괴 수와 남은 물건, 마지막 이벤트를 로그로 남긴다
+      입력: 단계 이름 name, Bootstrap b 출력: 없음(로그 출력)
+      주의: Snap을 먼저 부르지 않으면 증가분이 어긋난다
+    */
     static void Report(string name, Bootstrap b)
     {
         Debug.Log("RV " + name + " punch=+" + (b.punchCount - p0) + " hit=+" + (b.hitCount - h0) +
                   " destroyed=+" + (b.destroyed - d0) + " junkLeft=" + b.JunkCount() + " last=" + b.lastEvent);
     }
+    /*
+      함수: Capture(string name)
+      하는 일: 현재 화면을 HUD 포함 PNG로 저장하고 경로를 로그로 남긴다
+      입력: 파일 이름 name 출력: 없음(파일 저장)
+      주의: Bootstrap 인스턴스가 없으면 저장 없이 로그만 남는다
+    */
     static void Capture(string name)
     {
         string path = Path.Combine(outDir, name);
@@ -52,6 +94,12 @@ public static class Reverify
     }
 
     static int tickCount = 0;
+    /*
+      함수: Tick()
+      하는 일: 프레임 스케줄에 따라 실제 터치 경로로 속도, 단타, 길게 누르기, 멀티터치, 시점 드래그 후 펀치, 자동차 파괴를 검증한다
+      입력: 없음(에디터 업데이트가 호출) 출력: 없음
+      주의: 로딩이 끝나고 플레이어 프레임이 바뀔 때만 진행하며, 예외 시 종료 코드 3으로 끝낸다
+    */
     static void Tick()
     {
         if (!SessionState.GetBool("gocheolReverify", false)) return;

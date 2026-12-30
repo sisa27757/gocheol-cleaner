@@ -14,6 +14,12 @@ using UnityEngine;
 //   injected but game starts even if SDK fails.
 public static class WebGLBuild
 {
+    /*
+      함수: BuildWeb()
+      하는 일: Setup과 웹용 에셋 최적화 뒤 WebGL 설정을 맞추고 빌드하며, 성공하면 index.html을 패치한다
+      입력: 없음 출력: 없음(WebGL 빌드 생성)
+      주의: 데이터 캐싱을 끄고 초기 메모리를 키워 웹뷰 검은 화면을 피하며, 실패 시 종료 코드 2로 끝낸다
+    */
     public static void BuildWeb()
     {
         Tools.Setup();
@@ -48,6 +54,12 @@ public static class WebGLBuild
     // Size first (user: game is heavy): cap textures for WebGL only
     // (diffuse 512, normal 256, crunch), compress meshes, drop unused
     // FBX import data. Android import settings stay as Tools.Setup set.
+    /*
+      함수: OptimizeAssetsForWeb()
+      하는 일: WebGL 전용으로 텍스처 크기를 제한하고 크런치 압축하며, 모델 메쉬 압축과 불필요한 임포트 항목 제거를 적용한다
+      입력: 없음 출력: 없음(임포트 설정 저장)
+      주의: Android 임포트 설정은 건드리지 않고 WebGL 플랫폼 설정만 바꾼다
+    */
     static void OptimizeAssetsForWeb()
     {
         foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources/Textures" }))
@@ -85,6 +97,12 @@ public static class WebGLBuild
         Debug.Log("WEBGL_ASSETS_OPTIMIZED");
     }
 
+    /*
+      함수: PatchIndexHtml()
+      하는 일: 빌드된 index.html 제목, DPR, 오류 표시, 로딩 문구, 회전 안내, 원스토어 SDK 주입을 문자열 교체로 패치한다
+      입력: 없음 출력: 없음(index.html 수정)
+      주의: 원본 문자열이 Unity 버전에 따라 바뀌면 교체가 조용히 안 될 수 있다
+    */
     static void PatchIndexHtml()
     {
         string path = "Build/WebGL/index.html";
