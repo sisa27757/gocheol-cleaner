@@ -47,7 +47,8 @@ window.addEventListener('unhandledrejection',function(ev){window.__showErr(Strin
         </div>
       </div>
       <div id="unity-warning"> </div>
-      <div id="loading-text" style="position:absolute;top:58%;width:100%;text-align:center;color:#fff;font-family:sans-serif;font-size:20px;z-index:10;">철거 시뮬레이션 로딩 중... 0%</div>
+      <div id="splash-cover" style="position:fixed;inset:0;background:#201409;z-index:50;pointer-events:none;"></div>
+      <div id="loading-text" style="position:absolute;top:58%;width:100%;text-align:center;color:#fff;font-family:sans-serif;font-size:20px;z-index:60;">철거 시뮬레이션 로딩 중... 0%</div>
       <div id="rotate-notice" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99;background:rgba(26,18,11,.85);color:#fff;text-align:center;padding:10px;font-family:sans-serif;font-size:16px;pointer-events:none;">폰을 가로로 돌리면 더 잘 보여요</div>
       <div id="unity-footer">
         <div id="unity-logo-title-footer"></div>
@@ -148,7 +149,7 @@ window.addEventListener('unhandledrejection',function(ev){window.__showErr(Strin
         createUnityInstance(canvas, config, (progress) => {
           document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%"; var lt=document.querySelector('#loading-text'); if(lt) lt.textContent='철거 시뮬레이션 로딩 중... '+Math.round(100*progress)+'%'; if(window.__onestoreBridge)window.__onestoreBridge.reportProgress(progress);
               }).then((unityInstance) => {
-                document.querySelector("#unity-loading-bar").style.display = "none"; if(window.__onestoreBridge)window.__onestoreBridge.markGameReady(); var lt2=document.querySelector('#loading-text'); if(lt2) lt2.style.display='none';
+                document.querySelector("#unity-loading-bar").style.display = "none"; if(window.__onestoreBridge)window.__onestoreBridge.markGameReady(); var lt2=document.querySelector('#loading-text'); if(lt2) lt2.style.display='none'; setTimeout(function(){var cv=document.querySelector('#splash-cover'); if(cv) cv.style.display='none';},2000);
                 document.querySelector("#unity-fullscreen-button").onclick = () => {
                   unityInstance.SetFullscreen(1);
                 };
